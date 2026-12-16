@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Duckdoku</title>
+<style>
+  :root {
+    --ink: #3a2e1f;
+    --pond: #dff3f7;
+    --pond2: #c4e7ee;
+    --card: #fffdf6;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    font-family: ui-rounded, "SF Pro Rounded", "Nunito", "Quicksand", system-ui, sans-serif;
+    color: var(--ink);
+    background:
+      radial-gradient(circle at 15% 20%, rgba(255,255,255,.7) 0 6%, transparent 7%),
+      radial-gradient(circle at 85% 75%, rgba(255,255,255,.5) 0 8%, transparent 9%),
+      linear-gradient(160deg, var(--pond), var(--pond2));
+    display: flex; flex-direction: column; align-items: center;
+    padding: 20px 12px 40px;
+    user-select: none; -webkit-user-select: none;
+  }
+  h1 {
+    margin: 4px 0 2px; font-size: 2.4rem; letter-spacing: .5px;
+    display: flex; align-items: center; gap: 10px;
+  }
+  h1 svg { width: 44px; height: 44px; animation: bob 2.4s ease-in-out infinite; }
+  .sub { margin: 0 0 14px; opacity: .7; font-size: .95rem; text-align: center; }
+
+  .bar {
+    width: min(92vw, 540px);
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    margin-bottom: 10px; flex-wrap: wrap;
+  }
+  .lives { display: flex; gap: 4px; }
+  .lives svg { width: 30px; height: 30px; transition: filter .3s, opacity .3s, transform .3s; }
+  .lives svg.lost { filter: grayscale(1); opacity: .3; transform: rotate(-20deg) scale(.85); }
+  .lives svg.ouch { animation: ouch .5s; }
+  .timer { font-variant-numeric: tabular-nums; font-weight: 700; font-size: 1.1rem; min-width: 56px; text-align: center; }
+  .controls { display: flex; gap: 8px; align-items: center; }
+  select, button {
+    font: inherit; color: var(--ink);
+    border: 2.5px solid var(--ink); border-radius: 12px;
+    background: var(--card); padding: 6px 12px; font-weight: 700; cursor: pointer;
+    box-shadow: 0 3px 0 var(--ink);
+  }
+  button:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
+  button.primary { background: #ffd93d; }
+
+  .board-wrap {
+    position: relative;
+    width: min(92vw, 540px); aspect-ratio: 1;
+    border: 4px solid var(--ink); border-radius: 18px; overflow: hidden;
+    box-shadow: 0 8px 0 rgba(58,46,31,.25), 0 14px 30px rgba(0,60,80,.15);
+    background: var(--card);
+  }
+  .board { display: grid; width: 100%; height: 100%; touch-action: none; }
+  .cell {
+    position: relative; cursor: pointer;
+    border: 0 solid rgba(58,46,31,.18);
+    display: flex; align-items: center; justify-content: center;
+    transition: filter .1s;
+  }
+  .cell:hover { filter: brightness(1.06) saturate(1.1); }
+  .cell .mark { width: 72%; height: 72%; display: flex; align-items: center; justify-content: center; pointer-events: none; }
+  .cell .x { width: 38%; height: 38%; opacity: .55; animation: pop .15s ease-out; }
+  .cell .duck { width: 100%; height: 100%; animation: plop .35s cubic-bezier(.3,1.6,.5,1); }
+  .cell.ghost .duck { opacity: .45; animation: none; filter: grayscale(.4); }
+  .cell.wrong { animation: shake .4s; }
+  .cell.wrong::after {
+    content: ""; position: absolute; inset: 0; background: rgba(255,60,60,.35);
+    animation: fade .6s forwards; pointer-events: none;
+  }
+
+  .help { margin-top: 16px; text-align: center; font-size: .92rem; line-height: 1.6; opacity: .8; }
+  .help kbd {
+    font: inherit; font-weight: 700; background: var(--card); border: 2px solid var(--ink);
+    border-radius: 7px; padding: 0 6px;
+  }
+
+  .overlay {
+    position: absolute; inset: 0; display: none; align-items: center; justify-content: center;
+    background: rgba(255,253,246,.55); backdrop-filter: blur(1.5px);
+  }
+  .overlay.show { display: flex; }
+  .card {
+    background: var(--card); border: 3px solid var(--ink); border-radius: 18px;
+    padding: 18px 26px; text-align: center; box-shadow: 0 6px 0 var(--ink);
+    animation: plop .4s cubic-bezier(.3,1.6,.5,1);
+  }
+  .card h2 { margin: 0 0 6px; }
+  .card p { margin: 0 0 14px; }
+
+  .confetti { position: fixed; top: -40px; pointer-events: none; font-size: 26px; animation: fall linear forwards; z-index: 10; }
+
+  @keyframes bob { 0%,100% { transform: translateY(0) rotate(-3deg); } 50% { transform: translateY(-4px) rotate(3deg); } }
+  @keyframes plop { 0% { transform: scale(.2); } 100% { transform: scale(1); } }
+  @keyframes pop { 0% { transform: scale(.4); } 100% { transform: scale(1); } }
+  @keyframes shake { 0%,100% { transform: translateX(0); } 20%,60% { transform: translateX(-5px); } 40%,80% { transform: translateX(5px); } }
+  @keyframes fade { to { opacity: 0; } }
+  @keyframes ouch { 0% { transform: scale(1.4) rotate(0); } 100% { transform: rotate(-20deg) scale(.85); } }
+  @keyframes fall { to { transform: translateY(110vh) rotate(540deg); } }
+</style>
+</head>
+<body>
+  <h1><span id="logo"></span>Duckdoku</h1>
+  <p class="sub">One duck per row, column and colour. Ducks don't like to touch, not even diagonally.</p>
+
+  <div class="bar">
+    <div class="lives" id="lives"></div>
+    <div class="timer" id="timer">0:00</div>
+    <div class="controls">
+      <select id="size" title="Grid size">
+        <option value="5">5×5</option>
+        <option value="6">6×6</option>
+        <option value="7">7×7</option>
+        <option value="8" selected>8×8</option>
+        <option value="9">9×9</option>
+        <option value="10">10×10</option>
+      </select>
+      <button class="primary" id="newBtn">New pond</button>
+    </div>
+  </div>
+
+  <div class="board-wrap">
+    <div class="board" id="board"></div>
+    <div class="overlay" id="overlay">
+      <div class="card">
+        <h2 id="ovTitle"></h2>
+        <p id="ovText"></p>
+        <button class="primary" id="ovBtn">Play again</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="help">
+    <kbd>Click</kbd> (or drag) to mark ✕ where there's no duck &nbsp;·&nbsp;
+    <kbd>Right-click</kbd> / <kbd>long-press</kbd> to place a duck<br />
+    A wrong duck costs a life. You have three.
+  </div>
+
+<script src="generator.js"></script>
+<script>
+const PALETTE = ["#ffadad","#ffd6a5","#fdffb6","#caffbf","#9bf6ff","#a0c4ff","#bdb2ff","#ffc6ff","#e3cfb4","#b5ead7"];
+const DUCK_SVG = `<svg viewBox="0 0 64 64" class="duck" aria-label="duck">
+  <polygon points="50,38 61,27 58,44" fill="#FFD93D" stroke="#3a2e1f" stroke-width="2.5" stroke-linejoin="round"/>
+  <ellipse cx="35" cy="45" rx="22" ry="13" fill="#FFD93D" stroke="#3a2e1f" stroke-width="2.5"/>
+  <path d="M30 44 Q39 35 49 42 Q42 51 30 44Z" fill="#F4BE1A" stroke="#3a2e1f" stroke-width="2" stroke-linejoin="round"/>
+  <circle cx="23" cy="25" r="12" fill="#FFD93D" stroke="#3a2e1f" stroke-width="2.5"/>
+  <path d="M12 26 Q3 26 4 31 Q8 35 14 31 Z" fill="#FF8C42" stroke="#3a2e1f" stroke-width="2" stroke-linejoin="round"/>
+  <circle cx="20" cy="22" r="2.4" fill="#3a2e1f"/><circle cx="20.8" cy="21.2" r=".8" fill="#fff"/>
+  <circle cx="27" cy="29" r="2.6" fill="#ff8fa3" opacity=".6"/>
+</svg>`;
+const X_SVG = `<svg viewBox="0 0 20 20" class="x"><path d="M4 4L16 16M16 4L4 16" stroke="#3a2e1f" stroke-width="3.2" stroke-linecap="round"/></svg>`;
+
+const $ = (id) => document.getElementById(id);
+const boardEl = $("board");
+$("logo").innerHTML = DUCK_SVG;
+
+// marks: 0 empty, 1 X, 2 duck
+let G = null;
+
+function newGame() {
+  const n = +$("size").value;
+  const p = DuckGen.generate(n);
+  G = { n, regions: p.regions, solution: p.solution, marks: new Array(n * n).fill(0),
+        lives: 3, found: 0, over: false, start: Date.now(), elapsed: 0 };
+  $("overlay").classList.remove("show");
+  buildBoard();
+  renderLives();
+  tick();
+}
+
+function buildBoard() {
+  const { n, regions } = G;
+  boardEl.innerHTML = "";
+  boardEl.style.gridTemplateColumns = `repeat(${n}, 1fr)`;
+  boardEl.style.gridTemplateRows = `repeat(${n}, 1fr)`;
+  const thick = "1.5px solid #3a2e1f", thin = "0.5px solid rgba(58,46,31,.2)";
+  for (let i = 0; i < n * n; i++) {
+    const r = (i / n) | 0, c = i % n, k = regions[i];
+    const el = document.createElement("div");
+    el.className = "cell";
+    el.dataset.i = i;
+    el.style.background = PALETTE[k];
+    el.style.borderTop = r === 0 ? "none" : regions[i - n] !== k ? thick : thin;
+    el.style.borderBottom = r === n - 1 ? "none" : regions[i + n] !== k ? thick : thin;
+    el.style.borderLeft = c === 0 ? "none" : regions[i - 1] !== k ? thick : thin;
+    el.style.borderRight = c === n - 1 ? "none" : regions[i + 1] !== k ? thick : thin;
+    el.innerHTML = `<div class="mark"></div>`;
+    boardEl.appendChild(el);
+  }
+}
+
+function cellEl(i) { return boardEl.children[i]; }
+
+function renderCell(i) {
+  const m = G.marks[i];
+  cellEl(i).firstChild.innerHTML = m === 1 ? X_SVG : m === 2 ? DUCK_SVG : "";
+}
+
+function renderLives(hurt) {
+  const el = $("lives");
+  el.innerHTML = "";
+  for (let k = 0; k < 3; k++) {
+    el.insertAdjacentHTML("beforeend", DUCK_SVG);
+    const svg = el.lastElementChild;
+    if (k >= G.lives) svg.classList.add("lost");
+    if (hurt && k === G.lives) svg.classList.add("ouch");
+  }
+}
+
+function setX(i, on) {
+  if (G.over || G.marks[i] === 2) return;
+  const v = on ? 1 : 0;
+  if (G.marks[i] === v) return;
+  G.marks[i] = v;
+  renderCell(i);
+}
+
+let lastDuck = { i: -1, t: 0 };
+function placeDuck(i) {
+  if (G.over || G.marks[i] === 2) return;
+  if (lastDuck.i === i && Date.now() - lastDuck.t < 1000) return; // de-dupe long-press + contextmenu
+  lastDuck = { i, t: Date.now() };
+  const r = (i / G.n) | 0, c = i % G.n;
+  if (G.solution[r] === c) {
+    G.marks[i] = 2;
+    renderCell(i);
+    G.found++;
+    if (G.found === G.n) win();
+  } else {
+    G.lives--;
+    G.marks[i] = 1;
+    renderCell(i);
+    const el = cellEl(i);
+    el.classList.remove("wrong"); void el.offsetWidth; el.classList.add("wrong");
+    renderLives(true);
+    if (G.lives <= 0) lose();
+  }
+}
+
+function win() {
+  G.over = true;
+  G.elapsed = Date.now() - G.start;
+  showOverlay("All ducks found! 🎉", `You found every duck in ${fmt(G.elapsed)}${G.lives === 3 ? " without a single mistake" : ""}.`);
+  for (let k = 0; k < 40; k++) {
+    const d = document.createElement("div");
+    d.className = "confetti";
+    d.textContent = ["🦆", "🪶", "💛", "✨"][k % 4];
+    d.style.left = Math.random() * 100 + "vw";
+    d.style.animationDuration = 2 + Math.random() * 2.5 + "s";
+    d.style.animationDelay = Math.random() * 0.8 + "s";
+    document.body.appendChild(d);
+    setTimeout(() => d.remove(), 6000);
+  }
+}
+
+function lose() {
+  G.over = true;
+  G.elapsed = Date.now() - G.start;
+  G.solution.forEach((c, r) => {
+    const i = r * G.n + c;
+    if (G.marks[i] !== 2) {
+      cellEl(i).firstChild.innerHTML = DUCK_SVG;
+      cellEl(i).classList.add("ghost");
+    }
+  });
+  setTimeout(() => showOverlay("Out of lives 🥺", "The ducks were hiding here. Want another pond?"), 700);
+}
+
+function showOverlay(title, text) {
+  $("ovTitle").textContent = title;
+  $("ovText").textContent = text;
+  $("overlay").classList.add("show");
+}
+
+function fmt(ms) {
+  const s = Math.floor(ms / 1000);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+function tick() { if (G) $("timer").textContent = fmt(G.over ? G.elapsed : Date.now() - G.start); }
+setInterval(tick, 500);
+
+// ---- Input: click/drag = X, right-click or long-press = duck ----
+let drag = null, pressTimer = null;
+const cellAt = (x, y) => document.elementFromPoint(x, y)?.closest(".cell");
+
+boardEl.addEventListener("pointerdown", (e) => {
+  if (e.button !== 0 || !G || G.over) return;
+  const el = e.target.closest(".cell");
+  if (!el) return;
+  const i = +el.dataset.i;
+  if (G.marks[i] === 2) return;
+  const prev = G.marks[i];
+  drag = { on: prev !== 1, seen: new Set([i]) };
+  setX(i, drag.on);
+  clearTimeout(pressTimer);
+  if (e.pointerType !== "mouse") {
+    pressTimer = setTimeout(() => {
+      G.marks[i] = prev; renderCell(i);   // undo the X from the tap
+      drag = null;
+      placeDuck(i);
+    }, 450);
+  }
+});
+window.addEventListener("pointermove", (e) => {
+  if (!drag) return;
+  const el = cellAt(e.clientX, e.clientY);
+  if (!el || !boardEl.contains(el)) return;
+  const i = +el.dataset.i;
+  if (drag.seen.has(i)) return;
+  clearTimeout(pressTimer);
+  drag.seen.add(i);
+  setX(i, drag.on);
+});
+const endDrag = () => { drag = null; clearTimeout(pressTimer); };
+window.addEventListener("pointerup", endDrag);
+window.addEventListener("pointercancel", endDrag);
+
+boardEl.addEventListener("contextmenu", (e) => {
+  e.preventDefault();
+  const el = e.target.closest(".cell");
+  if (el && G) placeDuck(+el.dataset.i);
+});
+
+$("newBtn").onclick = newGame;
+$("ovBtn").onclick = newGame;
+$("size").onchange = newGame;
+newGame();
+</script>
+</body>
+</html>
