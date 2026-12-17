@@ -141,6 +141,7 @@
   }
   /* ---- hints ---- */
   .hint-btn { padding: 4px 12px; }
+  .hint-btn.spent { opacity: .45; }
   .hint-btn .badge { font-size: .75rem; opacity: .7; margin-left: 2px; }
   .board.hinting .cell:not(.hint-focus):not(.hint-x):not(.hint-duck):not(.hint-ghost) { filter: saturate(.55) brightness(.92); }
   .board.hinting .cell:hover { filter: none; }
@@ -259,6 +260,7 @@
   </section>
 
 <script src="generator.js"></script>
+<script src="dailies.js"></script>
 <script>
 const PALETTE = ["#ffadad","#ffd6a5","#fdffb6","#caffbf","#9bf6ff","#a0c4ff","#bdb2ff","#ffc6ff","#e3cfb4","#b5ead7"];
 const DUCK_SVG = `<svg viewBox="0 0 64 64" class="duck" aria-label="duck">
@@ -271,7 +273,17 @@ const DUCK_SVG = `<svg viewBox="0 0 64 64" class="duck" aria-label="duck">
   <circle cx="27" cy="29" r="2.6" fill="#ff8fa3" opacity=".6"/>
 </svg>`;
 const COLOR_NAMES = ["red", "orange", "yellow", "green", "aqua", "blue", "purple", "pink", "sand", "mint"];
-const HINT_LIMIT = Infinity; // testing: unlimited. Set to 3 for release.
+// 3 hints per puzzle. Testing switch: open the site with ?dev=1 for unlimited hints on this device
+// (?dev=0 turns it off again).
+const DEV = (() => {
+  const q = new URLSearchParams(location.search).get("dev");
+  try {
+    if (q === "1") localStorage.setItem("duckdoku:dev", "1");
+    if (q === "0") localStorage.removeItem("duckdoku:dev");
+    return localStorage.getItem("duckdoku:dev") === "1";
+  } catch { return q === "1"; }
+})();
+const HINT_LIMIT = DEV ? Infinity : 3;
 const HX_SVG = `<svg viewBox="0 0 20 20" class="hx"><path d="M4 4L16 16M16 4L4 16" stroke="#e5383b" stroke-width="3.6" stroke-linecap="round"/></svg>`;
 const X_SVG = `<svg viewBox="0 0 20 20" class="x"><path d="M4 4L16 16M16 4L4 16" stroke="#3a2e1f" stroke-width="3.6" stroke-linecap="round"/></svg>`;
 
@@ -287,7 +299,19 @@ const pad = (x) => String(x).padStart(2, "0");
 const keyOf = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const parseKey = (k) => { const [y, m, d] = k.split("-").map(Number); return new Date(y, m - 1, d); };
 const todayKey = () => keyOf(new Date());
-const dailySpec = (key) => { const [n, diff] = SCHEDULE[parseKey(key).getDay()]; return { n, diff }; };
+// Daily puzzles come from the frozen list in dailies.js; past its end they're generated from the date.
+const DAILIES = window.DUCK_DAILIES || {};
+const dailySpec = (key) => {
+  const f = DAILIES[key];
+  if (f) return { n: f.n, diff: f.d };
+  const [n, diff] = SCHEDULE[parseKey(key).getDay()];
+  return { n, diff };
+};
+function dailyPuzzle(key, n, diff) {
+  const f = DAILIES[key];
+  if (f) return { regions: [...f.r].map(Number), solution: [...f.s].map(Number) };
+  return DuckGen.generate(n, { seed: "daily-" + key, difficulty: diff });
+}
 const prettyDate = (key) => { const d = parseKey(key); return `${DAY_NAMES[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()].slice(0, 3)}`; };
 
 const store = {
@@ -305,8 +329,7 @@ let G = null, logic = null;
 
 function startGame({ mode, key, n, diff }) {
   clearHint();
-  const seed = mode === "daily" ? "daily-" + key : null;
-  const p = DuckGen.generate(n, { seed, difficulty: diff });
+  const p = mode === "daily" ? dailyPuzzle(key, n, diff) : DuckGen.generate(n, { difficulty: diff });
   G = { mode, key, n, diff, regions: p.regions, solution: p.solution,
         marks: new Array(n * n).fill(0), lives: 3, found: 0, over: false, result: null,
         startedAt: Date.now(), elapsedBefore: 0, hints: 0 };
@@ -671,13 +694,14 @@ function clearHint() {
 }
 
 function updateHintBadge() {
-  $("hintBadge").textContent = HINT_LIMIT === Infinity ? (G.hints ? `(${G.hints})` : "") : `${Math.max(0, HINT_LIMIT - G.hints)} left`;
+  $("hintBadge").textContent = HINT_LIMIT === Infinity ? `(${G.hints} · dev)` : `${Math.max(0, HINT_LIMIT - G.hints)} left`;
+  $("hintBtn").classList.toggle("spent", G.hints >= HINT_LIMIT);
 }
 
 $("hintBtn").onclick = () => {
   if (!G || G.over) return;
   if (hint) { clearHint(); return; }
-  if (G.hints >= HINT_LIMIT) { toast("No hints left 🥚"); return; }
+  if (G.hints >= HINT_LIMIT) { toast("No hints left for this pond 🥚"); return; }
   G.hints++;
   updateHintBadge();
   save();
