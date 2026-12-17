@@ -10,9 +10,10 @@
     --pond: #dff3f7;
     --pond2: #c4e7ee;
     --card: #fffdf6;
+    --yellow: #ffd93d;
   }
   * { box-sizing: border-box; }
-  html, body { margin: 0; height: 100%; }
+  html, body { margin: 0; min-height: 100%; }
   body {
     font-family: ui-rounded, "SF Pro Rounded", "Nunito", "Quicksand", system-ui, sans-serif;
     color: var(--ink);
@@ -20,6 +21,7 @@
       radial-gradient(circle at 15% 20%, rgba(255,255,255,.7) 0 6%, transparent 7%),
       radial-gradient(circle at 85% 75%, rgba(255,255,255,.5) 0 8%, transparent 9%),
       linear-gradient(160deg, var(--pond), var(--pond2));
+    background-attachment: fixed;
     display: flex; flex-direction: column; align-items: center;
     padding: 20px 12px 40px;
     user-select: none; -webkit-user-select: none;
@@ -29,7 +31,11 @@
     display: flex; align-items: center; gap: 10px;
   }
   h1 svg { width: 44px; height: 44px; animation: bob 2.4s ease-in-out infinite; }
-  .sub { margin: 0 0 14px; opacity: .7; font-size: .95rem; text-align: center; }
+  .sub { margin: 0 0 12px; opacity: .7; font-size: .95rem; text-align: center; }
+
+  .tabs { display: flex; gap: 6px; margin-bottom: 14px; }
+  .tabs button { box-shadow: 0 3px 0 var(--ink); }
+  .tabs button.on { background: var(--yellow); }
 
   .bar {
     width: min(92vw, 540px);
@@ -42,6 +48,12 @@
   .lives svg.ouch { animation: ouch .5s; }
   .timer { font-variant-numeric: tabular-nums; font-weight: 700; font-size: 1.1rem; min-width: 56px; text-align: center; }
   .controls { display: flex; gap: 8px; align-items: center; }
+  .puzzle-info { font-weight: 700; }
+  .pill {
+    display: inline-block; padding: 1px 9px; border-radius: 99px; border: 2px solid var(--ink);
+    font-size: .8rem; font-weight: 800; margin-left: 6px; vertical-align: 2px;
+  }
+  .d1 { background: #caffbf; } .d2 { background: #ffd6a5; } .d3 { background: #ffadad; }
   select, button {
     font: inherit; color: var(--ink);
     border: 2.5px solid var(--ink); border-radius: 12px;
@@ -49,7 +61,7 @@
     box-shadow: 0 3px 0 var(--ink);
   }
   button:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
-  button.primary { background: #ffd93d; }
+  button.primary { background: var(--yellow); }
 
   .board-wrap {
     position: relative;
@@ -61,13 +73,12 @@
   .board { display: grid; width: 100%; height: 100%; touch-action: none; }
   .cell {
     position: relative; cursor: pointer;
-    border: 0 solid rgba(58,46,31,.18);
     display: flex; align-items: center; justify-content: center;
     transition: filter .1s;
   }
   .cell:hover { filter: brightness(1.06) saturate(1.1); }
   .cell .mark { width: 72%; height: 72%; display: flex; align-items: center; justify-content: center; pointer-events: none; }
-  .cell .x { width: 38%; height: 38%; opacity: .55; animation: pop .15s ease-out; }
+  .cell .x { width: 44%; height: 44%; opacity: .9; animation: pop .15s ease-out; }
   .cell .duck { width: 100%; height: 100%; animation: plop .35s cubic-bezier(.3,1.6,.5,1); }
   .cell.ghost .duck { opacity: .45; animation: none; filter: grayscale(.4); }
   .cell.wrong { animation: shake .4s; }
@@ -89,13 +100,77 @@
   .overlay.show { display: flex; }
   .card {
     background: var(--card); border: 3px solid var(--ink); border-radius: 18px;
-    padding: 18px 26px; text-align: center; box-shadow: 0 6px 0 var(--ink);
+    padding: 18px 26px; text-align: center; box-shadow: 0 6px 0 var(--ink); max-width: 85%;
     animation: plop .4s cubic-bezier(.3,1.6,.5,1);
   }
   .card h2 { margin: 0 0 6px; }
   .card p { margin: 0 0 14px; }
+  .card .btns { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+
+  /* ---- archive ---- */
+  .archive { width: min(92vw, 540px); }
+  .cal {
+    background: var(--card); border: 4px solid var(--ink); border-radius: 18px; padding: 14px;
+    box-shadow: 0 8px 0 rgba(58,46,31,.25);
+  }
+  .cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+  .cal-head h2 { margin: 0; font-size: 1.3rem; }
+  .cal-head button:disabled { opacity: .3; cursor: default; }
+  .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+  .dow { text-align: center; font-size: .75rem; font-weight: 800; opacity: .55; }
+  .day {
+    aspect-ratio: 1; border: 2.5px solid var(--ink); border-radius: 12px; position: relative;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    font-weight: 800; cursor: pointer; background: #fff; transition: transform .1s;
+  }
+  .day:hover { transform: translateY(-2px) rotate(-2deg); }
+  .day.d1 { background: #e7ffe2; } .day.d2 { background: #fff0dd; } .day.d3 { background: #ffe2e2; }
+  .day.today { box-shadow: 0 0 0 3px var(--yellow), 0 0 0 5.5px var(--ink); }
+  .day.blank { border: none; background: none; cursor: default; }
+  .day.future { opacity: .3; cursor: default; }
+  .day.blank:hover, .day.future:hover { transform: none; }
+  .day .stamp { position: absolute; right: -6px; top: -8px; width: 26px; height: 26px; font-size: 18px; line-height: 26px; text-align: center; }
+  .day .stamp svg { width: 26px; height: 26px; }
+  .day .size { font-size: .62rem; opacity: .6; }
+  .legend { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; margin-top: 12px; font-size: .85rem; }
 
   .confetti { position: fixed; top: -40px; pointer-events: none; font-size: 26px; animation: fall linear forwards; z-index: 10; }
+  .toast {
+    position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: var(--ink); color: #fff;
+    padding: 8px 16px; border-radius: 99px; font-weight: 700; animation: plop .3s; z-index: 20;
+  }
+  /* ---- hints ---- */
+  .hint-btn { padding: 4px 12px; }
+  .hint-btn .badge { font-size: .75rem; opacity: .7; margin-left: 2px; }
+  .board.hinting .cell:not(.hint-focus):not(.hint-x):not(.hint-duck):not(.hint-ghost) { filter: saturate(.55) brightness(.92); }
+  .board.hinting .cell:hover { filter: none; }
+  .cell.hint-focus::before {
+    content: ""; position: absolute; inset: 3px; border: 2.5px dashed rgba(58,46,31,.75);
+    border-radius: 7px; pointer-events: none; animation: march 1s linear infinite;
+  }
+  .cell .hx { width: 44%; height: 44%; animation: pulse 1s ease-in-out infinite; }
+  .cell .hduck { width: 100%; height: 100%; opacity: .75; animation: pulse 1s ease-in-out infinite; }
+  .cell .hghost { width: 100%; height: 100%; opacity: .4; filter: grayscale(.3); }
+  .cell.hint-q .hduck { opacity: .55; }
+  .cell.hint-q::after {
+    content: "?"; position: absolute; top: 3px; right: 3px; width: 1.3em; height: 1.3em;
+    display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: .8rem;
+    background: var(--card); border: 2px solid var(--ink); border-radius: 99px; pointer-events: none;
+  }
+  .cell.hint-bad { box-shadow: inset 0 0 0 4px #ff5a5a; }
+  .hint-panel {
+    width: min(92vw, 540px); margin-top: 14px; background: var(--card); border: 3px solid var(--ink);
+    border-radius: 16px; padding: 12px 16px; box-shadow: 0 5px 0 var(--ink); animation: plop .3s cubic-bezier(.3,1.6,.5,1);
+  }
+  .hint-panel h3 { margin: 0 0 4px; font-size: 1.1rem; display: flex; align-items: center; gap: 8px; }
+  .hint-panel .tier { font-size: .72rem; font-weight: 800; border: 2px solid var(--ink); border-radius: 99px; padding: 0 8px; }
+  .hint-panel p { margin: 0 0 10px; line-height: 1.45; }
+  .hint-panel .btns { display: flex; gap: 8px; justify-content: flex-end; }
+  @keyframes pulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.15); } }
+  @keyframes march { 50% { border-color: rgba(58,46,31,.35); } }
+
+  #gameView { display: flex; flex-direction: column; align-items: center; }
+  [hidden] { display: none !important; }
 
   @keyframes bob { 0%,100% { transform: translateY(0) rotate(-3deg); } 50% { transform: translateY(-4px) rotate(3deg); } }
   @keyframes plop { 0% { transform: scale(.2); } 100% { transform: scale(1); } }
@@ -110,38 +185,78 @@
   <h1><span id="logo"></span>Duckdoku</h1>
   <p class="sub">One duck per row, column and colour. Ducks don't like to touch, not even diagonally.</p>
 
-  <div class="bar">
-    <div class="lives" id="lives"></div>
-    <div class="timer" id="timer">0:00</div>
-    <div class="controls">
-      <select id="size" title="Grid size">
-        <option value="5">5×5</option>
-        <option value="6">6×6</option>
-        <option value="7">7×7</option>
-        <option value="8" selected>8×8</option>
-        <option value="9">9×9</option>
-        <option value="10">10×10</option>
-      </select>
-      <button class="primary" id="newBtn">New pond</button>
-    </div>
+  <div class="tabs">
+    <button id="tabToday" class="on">Today</button>
+    <button id="tabArchive">Archive</button>
+    <button id="tabFree">Free play</button>
   </div>
 
-  <div class="board-wrap">
-    <div class="board" id="board"></div>
-    <div class="overlay" id="overlay">
-      <div class="card">
-        <h2 id="ovTitle"></h2>
-        <p id="ovText"></p>
-        <button class="primary" id="ovBtn">Play again</button>
+  <section id="gameView">
+    <div class="bar">
+      <div class="puzzle-info" id="info"></div>
+      <div class="controls" id="freeControls" hidden>
+        <select id="size" title="Grid size">
+          <option value="5">5×5</option>
+          <option value="6">6×6</option>
+          <option value="7">7×7</option>
+          <option value="8" selected>8×8</option>
+          <option value="9">9×9</option>
+          <option value="10">10×10</option>
+        </select>
+        <select id="diff" title="Difficulty">
+          <option value="1">Easy</option>
+          <option value="2" selected>Medium</option>
+          <option value="3">Hard</option>
+        </select>
+        <button class="primary" id="newBtn">New pond</button>
       </div>
     </div>
-  </div>
+    <div class="bar">
+      <div class="lives" id="lives"></div>
+      <div class="timer" id="timer">0:00</div>
+      <button class="hint-btn" id="hintBtn">💡 Hint <span class="badge" id="hintBadge"></span></button>
+    </div>
 
-  <div class="help">
-    <kbd>Click</kbd> (or drag) to mark ✕ where there's no duck &nbsp;·&nbsp;
-    <kbd>Right-click</kbd> / <kbd>long-press</kbd> to place a duck<br />
-    A wrong duck costs a life. You have three.
-  </div>
+    <div class="board-wrap">
+      <div class="board" id="board"></div>
+      <div class="overlay" id="overlay">
+        <div class="card">
+          <h2 id="ovTitle"></h2>
+          <p id="ovText"></p>
+          <div class="btns" id="ovBtns"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="hint-panel" id="hintPanel" hidden>
+      <h3><span id="hintTitle"></span><span class="tier" id="hintTier"></span></h3>
+      <p id="hintText"></p>
+      <div class="btns" id="hintBtns"></div>
+    </div>
+
+    <div class="help">
+      <kbd>Click</kbd> (or drag) to mark ✕ where there's no duck &nbsp;·&nbsp;
+      <kbd>Right-click</kbd> to place a duck (long-press on touch screens)<br />
+      A wrong duck costs a life. You have three.
+    </div>
+  </section>
+
+  <section id="archiveView" class="archive" hidden>
+    <div class="cal">
+      <div class="cal-head">
+        <button id="prevMonth">‹</button>
+        <h2 id="monthTitle"></h2>
+        <button id="nextMonth">›</button>
+      </div>
+      <div class="cal-grid" id="calGrid"></div>
+    </div>
+    <div class="legend">
+      <span><span class="pill d1">Easy</span></span>
+      <span><span class="pill d2">Medium</span></span>
+      <span><span class="pill d3">Hard</span></span>
+      <span>👑 perfect</span><span>🦆 solved</span><span>💧 lost</span><span>🥚 not yet</span>
+    </div>
+  </section>
 
 <script src="generator.js"></script>
 <script>
@@ -155,24 +270,73 @@ const DUCK_SVG = `<svg viewBox="0 0 64 64" class="duck" aria-label="duck">
   <circle cx="20" cy="22" r="2.4" fill="#3a2e1f"/><circle cx="20.8" cy="21.2" r=".8" fill="#fff"/>
   <circle cx="27" cy="29" r="2.6" fill="#ff8fa3" opacity=".6"/>
 </svg>`;
-const X_SVG = `<svg viewBox="0 0 20 20" class="x"><path d="M4 4L16 16M16 4L4 16" stroke="#3a2e1f" stroke-width="3.2" stroke-linecap="round"/></svg>`;
+const COLOR_NAMES = ["red", "orange", "yellow", "green", "aqua", "blue", "purple", "pink", "sand", "mint"];
+const HINT_LIMIT = Infinity; // testing: unlimited. Set to 3 for release.
+const HX_SVG = `<svg viewBox="0 0 20 20" class="hx"><path d="M4 4L16 16M16 4L4 16" stroke="#e5383b" stroke-width="3.6" stroke-linecap="round"/></svg>`;
+const X_SVG = `<svg viewBox="0 0 20 20" class="x"><path d="M4 4L16 16M16 4L4 16" stroke="#3a2e1f" stroke-width="3.6" stroke-linecap="round"/></svg>`;
+
+// ---- Daily schedule: gets harder through the week ----
+const LAUNCH = "2026-12-01";
+// index = Date.getDay() (0 = Sunday): [size, difficulty]
+const SCHEDULE = [[9, 3], [6, 1], [7, 1], [7, 2], [8, 2], [8, 3], [9, 2]];
+const DIFF_NAME = { 1: "Easy", 2: "Medium", 3: "Hard" };
+const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+
+const pad = (x) => String(x).padStart(2, "0");
+const keyOf = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const parseKey = (k) => { const [y, m, d] = k.split("-").map(Number); return new Date(y, m - 1, d); };
+const todayKey = () => keyOf(new Date());
+const dailySpec = (key) => { const [n, diff] = SCHEDULE[parseKey(key).getDay()]; return { n, diff }; };
+const prettyDate = (key) => { const d = parseKey(key); return `${DAY_NAMES[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()].slice(0, 3)}`; };
+
+const store = {
+  get: (key) => { try { return JSON.parse(localStorage.getItem("duckdoku:" + key)); } catch { return null; } },
+  set: (key, v) => { try { localStorage.setItem("duckdoku:" + key, JSON.stringify(v)); } catch {} },
+  del: (key) => { try { localStorage.removeItem("duckdoku:" + key); } catch {} },
+};
 
 const $ = (id) => document.getElementById(id);
 const boardEl = $("board");
 $("logo").innerHTML = DUCK_SVG;
 
 // marks: 0 empty, 1 X, 2 duck
-let G = null;
+let G = null, logic = null;
 
-function newGame() {
-  const n = +$("size").value;
-  const p = DuckGen.generate(n);
-  G = { n, regions: p.regions, solution: p.solution, marks: new Array(n * n).fill(0),
-        lives: 3, found: 0, over: false, start: Date.now(), elapsed: 0 };
+function startGame({ mode, key, n, diff }) {
+  clearHint();
+  const seed = mode === "daily" ? "daily-" + key : null;
+  const p = DuckGen.generate(n, { seed, difficulty: diff });
+  G = { mode, key, n, diff, regions: p.regions, solution: p.solution,
+        marks: new Array(n * n).fill(0), lives: 3, found: 0, over: false, result: null,
+        startedAt: Date.now(), elapsedBefore: 0, hints: 0 };
+  logic = DuckGen.makeLogic(n, G.regions);
+  const saved = mode === "daily" ? store.get(key) : null;
+  if (saved && saved.marks && saved.marks.length === n * n) {
+    G.marks = saved.marks; G.lives = saved.lives; G.result = saved.result || null;
+    G.elapsedBefore = saved.elapsed || 0;
+    G.hints = saved.hints || 0;
+    G.found = G.marks.filter((m) => m === 2).length;
+    G.over = !!G.result;
+  }
   $("overlay").classList.remove("show");
+  $("info").innerHTML = mode === "daily"
+    ? `${key === todayKey() ? "Today" : prettyDate(key)} · ${n}×${n}<span class="pill d${diff}">${DIFF_NAME[diff]}</span>`
+    : `Free play · ${n}×${n}<span class="pill d${diff}">${DIFF_NAME[diff]}</span>`;
   buildBoard();
+  G.marks.forEach((_, i) => renderCell(i));
   renderLives();
+  updateHintBadge();
   tick();
+  if (G.result === "won") showWin(false);
+  if (G.result === "lost") showLoss(false);
+}
+
+const elapsed = () => G.over ? G.elapsedBefore : G.elapsedBefore + Date.now() - G.startedAt;
+
+function save() {
+  if (G.mode !== "daily") return;
+  store.set(G.key, { marks: G.marks, lives: G.lives, result: G.result, elapsed: elapsed(), hints: G.hints });
 }
 
 function buildBoard() {
@@ -220,6 +384,7 @@ function setX(i, on) {
   if (G.marks[i] === v) return;
   G.marks[i] = v;
   renderCell(i);
+  save();
 }
 
 let lastDuck = { i: -1, t: 0 };
@@ -232,7 +397,7 @@ function placeDuck(i) {
     G.marks[i] = 2;
     renderCell(i);
     G.found++;
-    if (G.found === G.n) win();
+    if (G.found === G.n) finish("won");
   } else {
     G.lives--;
     G.marks[i] = 1;
@@ -240,14 +405,87 @@ function placeDuck(i) {
     const el = cellEl(i);
     el.classList.remove("wrong"); void el.offsetWidth; el.classList.add("wrong");
     renderLives(true);
-    if (G.lives <= 0) lose();
+    if (G.lives <= 0) finish("lost");
+  }
+  save();
+}
+
+function finish(result) {
+  clearHint();
+  G.elapsedBefore = elapsed();
+  G.over = true;
+  G.result = result;
+  save();
+  result === "won" ? showWin(true) : showLoss(true);
+}
+
+function showWin(celebrate) {
+  const perfect = G.lives === 3;
+  const btns = [];
+  if (G.mode === "daily") {
+    btns.push(["Copy result", copyResult, true]);
+    btns.push(["Archive", () => showView("archive")]);
+  } else {
+    btns.push(["New pond", newFree, true]);
+  }
+  showOverlay(perfect ? "Perfect pond! 👑" : "All ducks found! 🎉",
+    `You found every duck in ${fmt(G.elapsedBefore)}${perfect ? " without a single mistake" : ""}.`, btns);
+  if (celebrate) confetti();
+}
+
+function showLoss(animate) {
+  G.solution.forEach((c, r) => {
+    const i = r * G.n + c;
+    if (G.marks[i] !== 2) { cellEl(i).firstChild.innerHTML = DUCK_SVG; cellEl(i).classList.add("ghost"); }
+  });
+  const btns = [["Try again", retry, true]];
+  if (G.mode === "daily") btns.push(["Archive", () => showView("archive")]);
+  else btns.push(["New pond", newFree]);
+  setTimeout(() => showOverlay("Out of lives 🥺", "The ducks were hiding here.", btns), animate ? 700 : 0);
+}
+
+function retry() {
+  if (G.mode === "daily") store.del(G.key);
+  const { mode, key, n, diff } = G;
+  if (mode === "daily") startGame({ mode, key, n, diff });
+  else {
+    G.marks.fill(0); G.lives = 3; G.found = 0; G.over = false; G.result = null; G.hints = 0;
+    updateHintBadge();
+    G.startedAt = Date.now(); G.elapsedBefore = 0;
+    $("overlay").classList.remove("show");
+    buildBoard(); renderLives();
   }
 }
 
-function win() {
-  G.over = true;
-  G.elapsed = Date.now() - G.start;
-  showOverlay("All ducks found! 🎉", `You found every duck in ${fmt(G.elapsed)}${G.lives === 3 ? " without a single mistake" : ""}.`);
+function showOverlay(title, text, buttons) {
+  $("ovTitle").textContent = title;
+  $("ovText").textContent = text;
+  const box = $("ovBtns");
+  box.innerHTML = "";
+  for (const [label, fn, primary] of buttons) {
+    const b = document.createElement("button");
+    b.textContent = label;
+    if (primary) b.className = "primary";
+    b.onclick = fn;
+    box.appendChild(b);
+  }
+  $("overlay").classList.add("show");
+}
+
+function copyResult() {
+  const hearts = "🦆".repeat(G.lives) + "🤍".repeat(3 - G.lives);
+  const text = `Duckdoku ${prettyDate(G.key)} · ${G.n}×${G.n} ${DIFF_NAME[G.diff]}\n${hearts} ${fmt(G.elapsedBefore)}${G.hints ? ` 💡×${G.hints}` : ""}`;
+  navigator.clipboard?.writeText(text).then(() => toast("Copied! 🦆"), () => toast(text));
+}
+
+function toast(msg) {
+  const t = document.createElement("div");
+  t.className = "toast"; t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 1800);
+}
+
+function confetti() {
   for (let k = 0; k < 40; k++) {
     const d = document.createElement("div");
     d.className = "confetti";
@@ -260,31 +498,14 @@ function win() {
   }
 }
 
-function lose() {
-  G.over = true;
-  G.elapsed = Date.now() - G.start;
-  G.solution.forEach((c, r) => {
-    const i = r * G.n + c;
-    if (G.marks[i] !== 2) {
-      cellEl(i).firstChild.innerHTML = DUCK_SVG;
-      cellEl(i).classList.add("ghost");
-    }
-  });
-  setTimeout(() => showOverlay("Out of lives 🥺", "The ducks were hiding here. Want another pond?"), 700);
-}
-
-function showOverlay(title, text) {
-  $("ovTitle").textContent = title;
-  $("ovText").textContent = text;
-  $("overlay").classList.add("show");
-}
-
 function fmt(ms) {
   const s = Math.floor(ms / 1000);
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+  return `${Math.floor(s / 60)}:${pad(s % 60)}`;
 }
-function tick() { if (G) $("timer").textContent = fmt(G.over ? G.elapsed : Date.now() - G.start); }
+function tick() { if (G) $("timer").textContent = fmt(elapsed()); }
 setInterval(tick, 500);
+setInterval(() => { if (G && !G.over) save(); }, 5000);
+window.addEventListener("beforeunload", () => { if (G && !G.over) save(); });
 
 // ---- Input: click/drag = X, right-click or long-press = duck ----
 let drag = null, pressTimer = null;
@@ -292,6 +513,7 @@ const cellAt = (x, y) => document.elementFromPoint(x, y)?.closest(".cell");
 
 boardEl.addEventListener("pointerdown", (e) => {
   if (e.button !== 0 || !G || G.over) return;
+  clearHint();
   const el = e.target.closest(".cell");
   if (!el) return;
   const i = +el.dataset.i;
@@ -324,14 +546,216 @@ window.addEventListener("pointercancel", endDrag);
 
 boardEl.addEventListener("contextmenu", (e) => {
   e.preventDefault();
+  clearHint();
   const el = e.target.closest(".cell");
   if (el && G) placeDuck(+el.dataset.i);
 });
 
-$("newBtn").onclick = newGame;
-$("ovBtn").onclick = newGame;
-$("size").onchange = newGame;
-newGame();
+// ---- Hints ----
+let hint = null;
+const joinAnd = (a) => (a.length < 2 ? String(a[0]) : a.slice(0, -1).join(", ") + " and " + a[a.length - 1]);
+const cap = (t) => t[0].toUpperCase() + t.slice(1);
+const unitType = (u) => (u / G.n) | 0;
+function unitName(u) {
+  const t = unitType(u), k = u % G.n;
+  return t === 0 ? `row ${k + 1}` : t === 1 ? `column ${k + 1}` : `the ${COLOR_NAMES[k]} area`;
+}
+function listUnits(us) {
+  const t = unitType(us[0]), ks = us.map((u) => u % G.n);
+  if (t === 2) return `the ${joinAnd(ks.map((k) => COLOR_NAMES[k]))} area${us.length > 1 ? "s" : ""}`;
+  return `${t === 0 ? "row" : "column"}${us.length > 1 ? "s" : ""} ${joinAnd(ks.map((k) => k + 1))}`;
+}
+const plural = (k, word) => `${k} ${word}${k === 1 ? "" : "s"}`;
+const typeWord = (u) => ["row", "column", "area"][unitType(u)];
+
+function computeHint() {
+  const { n, marks, solution } = G;
+  // A wrong ✕ on a duck square derails everything, so flag it first.
+  const badX = solution.map((c, r) => r * n + c).find((i) => marks[i] === 1);
+  if (badX !== undefined) return {
+    title: "Check your ✕s", tier: "Oops", bad: [badX],
+    text: "One of your ✕s (outlined in red) is on a square that actually has a duck. Everything after that gets confusing, so take it off.",
+    applyLabel: "Remove that ✕", apply: () => setX(badX, false),
+  };
+  // Squares a placed duck already rules out but which aren't crossed off yet.
+  for (let i = 0; i < n * n; i++) {
+    if (marks[i] !== 2) continue;
+    const left = logic.killedBy(i).filter((j) => marks[j] === 0);
+    if (left.length) return {
+      title: "Tidy up", tier: "Basics", focus: [i], xs: left,
+      text: "This duck already rules out every other square in its row, its column and its colour, plus the squares touching it. Cross those off so they don't distract you.",
+      applyLabel: "Cross them off", apply: () => left.forEach((j) => setX(j, true)),
+    };
+  }
+  // Real deductions from the current board.
+  const s = logic.newState();
+  for (let i = 0; i < n * n; i++) if (marks[i] === 2) logic.place(s, i);
+  for (let i = 0; i < n * n; i++) if (marks[i] === 1) s.cand[i] = 0;
+  const st = logic.findStep(s, 4, { shortest: true });
+  if (!st || st.kind === "contradiction") return {
+    title: "I'm stuck too 🤔", tier: "?",
+    text: "None of my techniques can find the next step from here. If you haven't made a mistake, this puzzle might need real guessing, which would be a design problem worth looking at.",
+  };
+  const elims = st.cells || [];
+  const crossAll = () => elims.forEach((j) => setX(j, true));
+  const these = elims.length === 1 ? "that square" : "those squares";
+  switch (st.technique) {
+    case "single":
+      return {
+        title: "Only one spot", tier: "Easy", focus: st.focus, duck: [st.cell],
+        text: `${cap(unitName(st.unit))} has only one square left where a duck could go, so its duck must be there.`,
+        applyLabel: "Place the duck", apply: () => placeDuck(st.cell),
+      };
+    case "pointing":
+      return {
+        title: "Lined up", tier: "Easy", focus: st.focus, xs: st.cells,
+        text: `Every open square in ${unitName(st.unit)} is inside ${unitName(st.into)}. So ${unitName(st.unit)}'s duck has to be in ${unitName(st.into)}, and since ${unitName(st.into)} only gets one duck, nothing else in it can be a duck. Cross off ${these}.`,
+        applyLabel: "Cross them off", apply: crossAll,
+      };
+    case "block":
+      return {
+        title: "That would block", tier: "Easy", focus: st.focus, xs: st.cells,
+        text: `Look at ${unitName(st.unit)}: its open squares are outlined. A duck on ${elims.length === 1 ? "the red ✕ square" : "any of the red ✕ squares"} would rule out all of them (same row, same column, same colour, or touching), leaving ${unitName(st.unit)} with nowhere for its duck. So ${these} can't be ducks.`,
+        applyLabel: "Cross them off", apply: crossAll,
+      };
+    case "squeeze": {
+      const k = st.units.length;
+      return {
+        title: "Squeeze", tier: "Medium", focus: st.focus, xs: st.cells,
+        text: `${cap(listUnits(st.units))} only have open squares inside ${listUnits(st.into)}. That's ${k} ducks that must fit into ${plural(k, typeWord(st.into[0]))}, which fills ${k === 2 ? "both" : "all of them"} up. So nothing else in ${listUnits(st.into)} can be a duck: cross off ${these}.`,
+        applyLabel: "Cross them off", apply: crossAll,
+      };
+    }
+    case "whatif": {
+      const c = st.chain.length;
+      return {
+        title: "What if…", tier: "Hard", focus: st.focus, duck: [st.cell], ghosts: st.chain, imagine: true,
+        text: `Imagine a duck on the square marked "?". ${c ? `Using only the simpler rules, that would force ${c === 1 ? "a duck onto the faded spot" : "ducks onto the faded spots"}, and then` : "Then"} ${unitName(st.unit)} (outlined) would have no squares left for its duck. That's impossible, so this square can't be a duck.`,
+        applyLabel: "Cross it off", apply: crossAll,
+      };
+    }
+  }
+}
+
+function showHint(h) {
+  clearHint();
+  hint = h;
+  boardEl.classList.add("hinting");
+  for (const i of h.focus || []) cellEl(i).classList.add("hint-focus");
+  for (const i of h.bad || []) cellEl(i).classList.add("hint-focus", "hint-bad");
+  for (const i of h.xs || []) { cellEl(i).classList.add("hint-x"); cellEl(i).firstChild.innerHTML = HX_SVG; }
+  for (const i of h.ghosts || []) { cellEl(i).classList.add("hint-ghost"); cellEl(i).firstChild.innerHTML = DUCK_SVG.replace('class="duck"', 'class="hghost"'); }
+  for (const i of h.duck || []) { cellEl(i).classList.add("hint-duck"); if (h.imagine) cellEl(i).classList.add("hint-q"); cellEl(i).firstChild.innerHTML = DUCK_SVG.replace('class="duck"', 'class="hduck"'); }
+  $("hintTitle").textContent = "💡 " + h.title;
+  $("hintTier").textContent = h.tier;
+  $("hintText").textContent = h.text;
+  const box = $("hintBtns");
+  box.innerHTML = "";
+  const add = (label, fn, primary) => {
+    const b = document.createElement("button");
+    b.textContent = label; if (primary) b.className = "primary";
+    b.onclick = fn; box.appendChild(b);
+  };
+  add("Got it", clearHint);
+  if (h.apply) add(h.applyLabel, () => { const fn = h.apply; clearHint(); fn(); }, true);
+  $("hintPanel").hidden = false;
+}
+
+function clearHint() {
+  if (!hint) return;
+  hint = null;
+  boardEl.classList.remove("hinting");
+  for (const el of boardEl.children) el.classList.remove("hint-focus", "hint-bad", "hint-x", "hint-duck", "hint-ghost", "hint-q");
+  G.marks.forEach((_, i) => renderCell(i));
+  $("hintPanel").hidden = true;
+}
+
+function updateHintBadge() {
+  $("hintBadge").textContent = HINT_LIMIT === Infinity ? (G.hints ? `(${G.hints})` : "") : `${Math.max(0, HINT_LIMIT - G.hints)} left`;
+}
+
+$("hintBtn").onclick = () => {
+  if (!G || G.over) return;
+  if (hint) { clearHint(); return; }
+  if (G.hints >= HINT_LIMIT) { toast("No hints left 🥚"); return; }
+  G.hints++;
+  updateHintBadge();
+  save();
+  showHint(computeHint());
+};
+
+// ---- Views ----
+let calMonth = null; // Date for first of shown month
+
+function showView(which) {
+  clearHint();
+  if (G && !G.over) save();
+  $("tabToday").classList.toggle("on", which === "today");
+  $("tabArchive").classList.toggle("on", which === "archive");
+  $("tabFree").classList.toggle("on", which === "free");
+  $("gameView").hidden = which === "archive";
+  $("archiveView").hidden = which !== "archive";
+  $("freeControls").hidden = which !== "free";
+  if (which === "today") playDaily(todayKey());
+  if (which === "free") newFree();
+  if (which === "archive") {
+    const t = parseKey(todayKey());
+    calMonth = new Date(t.getFullYear(), t.getMonth(), 1);
+    renderCalendar();
+  }
+}
+
+function playDaily(key) {
+  const { n, diff } = dailySpec(key);
+  startGame({ mode: "daily", key, n, diff });
+}
+
+function newFree() {
+  startGame({ mode: "free", n: +$("size").value, diff: +$("diff").value });
+}
+
+function renderCalendar() {
+  const y = calMonth.getFullYear(), m = calMonth.getMonth();
+  $("monthTitle").textContent = `${MONTHS[m]} ${y}`;
+  const launch = parseKey(LAUNCH), today = parseKey(todayKey());
+  $("prevMonth").disabled = new Date(y, m, 1) <= new Date(launch.getFullYear(), launch.getMonth(), 1);
+  $("nextMonth").disabled = new Date(y, m + 1, 1) > today;
+  const grid = $("calGrid");
+  grid.innerHTML = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].map((d) => `<div class="dow">${d}</div>`).join("");
+  const offset = (new Date(y, m, 1).getDay() + 6) % 7; // Monday-first
+  for (let k = 0; k < offset; k++) grid.insertAdjacentHTML("beforeend", `<div class="day blank"></div>`);
+  const days = new Date(y, m + 1, 0).getDate();
+  for (let d = 1; d <= days; d++) {
+    const date = new Date(y, m, d), key = keyOf(date);
+    const el = document.createElement("div");
+    const playable = date >= launch && date <= today;
+    if (!playable) { el.className = "day future"; el.innerHTML = d; grid.appendChild(el); continue; }
+    const { n, diff } = dailySpec(key);
+    const s = store.get(key);
+    const stamp = s?.result === "won" ? (s.lives === 3 ? "👑" : DUCK_SVG) : s?.result === "lost" ? "💧" : "🥚";
+    el.className = `day d${diff}` + (key === todayKey() ? " today" : "");
+    el.innerHTML = `${d}<span class="size">${n}×${n}</span><span class="stamp">${stamp}</span>`;
+    el.title = `${prettyDate(key)} · ${DIFF_NAME[diff]}`;
+    el.onclick = () => {
+      $("tabArchive").classList.remove("on");
+      $("tabToday").classList.toggle("on", key === todayKey());
+      $("gameView").hidden = false; $("archiveView").hidden = true; $("freeControls").hidden = true;
+      playDaily(key);
+    };
+    grid.appendChild(el);
+  }
+}
+
+$("prevMonth").onclick = () => { calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() - 1, 1); renderCalendar(); };
+$("nextMonth").onclick = () => { calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() + 1, 1); renderCalendar(); };
+$("tabToday").onclick = () => showView("today");
+$("tabArchive").onclick = () => showView("archive");
+$("tabFree").onclick = () => showView("free");
+$("newBtn").onclick = newFree;
+$("size").onchange = newFree;
+$("diff").onchange = newFree;
+
+showView("today");
 </script>
 </body>
 </html>
